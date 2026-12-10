@@ -14,6 +14,11 @@ func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	authHandler := handlers.NewAuthHandler(db, cfg)
 	materialHandler := handlers.NewMaterialHandler(db)
 	assignmentHandler := handlers.NewAssignmentHandler(db)
+	quizHandler := handlers.NewQuizHandler(db)
+	scheduleHandler := handlers.NewScheduleHandler(db)
+	gradeHandler := handlers.NewGradeHandler(db)
+	forumHandler := handlers.NewForumHandler(db)
+	announcementHandler := handlers.NewAnnouncementHandler(db)
 
 	api := e.Group("/gateway")
 
@@ -42,4 +47,46 @@ func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	assignments.PUT("/:id", assignmentHandler.Update, middleware.RequireRole(models.RoleAdmin, models.RoleTeacher))
 	assignments.DELETE("/:id", assignmentHandler.Delete, middleware.RequireRole(models.RoleAdmin, models.RoleTeacher))
 	assignments.POST("/:id/submit", assignmentHandler.Submit, middleware.RequireRole(models.RoleStudent))
+
+	// Quiz routes
+	quizzes := protected.Group("/quizzes")
+	quizzes.GET("", quizHandler.GetAll)
+	quizzes.GET("/:id", quizHandler.GetByID)
+	quizzes.POST("", quizHandler.Create, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	quizzes.PUT("/:id", quizHandler.Update, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	quizzes.DELETE("/:id", quizHandler.Delete, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	quizzes.POST("/:id/submit", quizHandler.Submit, middleware.RequireRole(models.RoleStudent))
+
+	// Schedule routes
+	schedules := protected.Group("/schedules")
+	schedules.GET("", scheduleHandler.GetAll)
+	schedules.GET("/:id", scheduleHandler.GetByID)
+	schedules.POST("", scheduleHandler.Create, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	schedules.PUT("/:id", scheduleHandler.Update, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	schedules.DELETE("/:id", scheduleHandler.Delete, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+
+	// Grades routes
+	grades := protected.Group("/grades")
+	grades.GET("", gradeHandler.GetAll)
+	grades.GET("/:id", gradeHandler.GetByID)
+	grades.POST("", gradeHandler.Create, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	grades.PUT("/:id", gradeHandler.Update, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	grades.DELETE("/:id", gradeHandler.Delete, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+
+	// Forum routes
+	threads := protected.Group("/forum/threads")
+	threads.GET("", forumHandler.GetThreads)
+	threads.GET("/:id", forumHandler.GetThreadByID)
+	threads.POST("", forumHandler.CreateThread)
+	threads.PUT("/:id", forumHandler.UpdateThread)
+	threads.DELETE("/:id", forumHandler.DeleteThread)
+	threads.POST("/:id/replies", forumHandler.CreateReply)
+
+	// Announcement routes
+	announcements := protected.Group("/announcements")
+	announcements.GET("", announcementHandler.GetAll)
+	announcements.GET("/:id", announcementHandler.GetByID)
+	announcements.POST("", announcementHandler.Create, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	announcements.PUT("/:id", announcementHandler.Update, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	announcements.DELETE("/:id", announcementHandler.Delete, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
 }

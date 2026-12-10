@@ -30,12 +30,19 @@ func (h *MaterialHandler) GetAll(c echo.Context) error {
 	var materials []models.Material
 	query := h.db.Preload("Teacher").Order("created_at DESC")
 
-	if subject := strings.TrimSpace(c.QueryParam("subject")); subject != "" {
+	subject := strings.TrimSpace(c.QueryParam("subject"))
+	if subject != "" {
 		query = query.Where("subject ILIKE ?", "%"+subject+"%")
 	}
 
 	if err := query.Find(&materials).Error; err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Gagal mengambil daftar materi"})
+	}
+
+	if subject != "" && len(materials) == 0 {
+		return c.JSON(http.StatusNotFound, map[string]string{
+			"error": "Materi untuk mata pelajaran tersebut tidak ditemukan",
+		})
 	}
 
 	return c.JSON(http.StatusOK, map[string]interface{}{
