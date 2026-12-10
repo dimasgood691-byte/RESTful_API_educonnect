@@ -1,0 +1,19 @@
+# Environment variables (rahasia)
+.env
+.env.local
+
+# Binary hasil build Go
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+educonnect-api
+
+# Editor & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
