@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 type Role string
@@ -154,4 +155,40 @@ type Announcement struct {
 	AuthorID   uuid.UUID `gorm:"type:uuid;not null;index" json:"author_id"`
 	Author     *User     `gorm:"foreignKey:AuthorID" json:"author,omitempty"`
 	TargetRole string    `gorm:"size:30;not null;default:'all'" json:"target_role"` // all, student, teacher
+}
+
+type CalendarEvent struct {
+	ID          uuid.UUID      `gorm:"type:uuid;primaryKey" json:"id"`
+	Title       string         `gorm:"type:varchar(200);not null" json:"title"`
+	Description string         `gorm:"type:text" json:"description"`
+	Category    string         `gorm:"type:varchar(50);default:'academic'" json:"category"`
+	StartDate   time.Time      `gorm:"not null" json:"start_date"`
+	EndDate     *time.Time     `json:"end_date,omitempty"`
+	ClassName   string         `gorm:"type:varchar(50)" json:"class_name,omitempty"`
+	CreatedBy   uuid.UUID      `gorm:"type:uuid;not null" json:"created_by"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	DeletedAt   gorm.DeletedAt `gorm:"index" json:"-"`
+}
+
+func (c *CalendarEvent) BeforeCreate(tx *gorm.DB) error {
+	if c.ID == uuid.Nil {
+		c.ID = uuid.New()
+	}
+	return nil
+}
+
+type AIMessage struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	UserID    uuid.UUID `gorm:"type:uuid;index;not null" json:"user_id"`
+	Role      string    `gorm:"type:varchar(20);not null" json:"role"`
+	Content   string    `gorm:"type:text;not null" json:"content"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (m *AIMessage) BeforeCreate(tx *gorm.DB) error {
+	if m.ID == uuid.Nil {
+		m.ID = uuid.New()
+	}
+	return nil
 }

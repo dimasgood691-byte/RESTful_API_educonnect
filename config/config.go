@@ -1,4 +1,4 @@
-//memuat variabel envirotment untuk nilai default
+// memuat variabel envirotment untuk nilai default
 package config
 
 import (
@@ -20,6 +20,7 @@ type Config struct {
 	DBSSLMode       string
 	JWTSecret       string
 	JWTExpiresHours int
+	GeminiAPIKey    string
 }
 
 func LoadConfig() *Config {
@@ -43,6 +44,7 @@ func LoadConfig() *Config {
 		DBSSLMode:       getEnv("DB_SSLMODE", "disable"),
 		JWTSecret:       getEnv("JWT_SECRET", "dev-only-secret-change-in-prod"),
 		JWTExpiresHours: expHours,
+		GeminiAPIKey:    getEnv("GEMINI_API_KEY", ""),
 	}
 
 	if cfg.AppEnv == "production" && cfg.JWTSecret == "dev-only-secret-change-in-prod" {

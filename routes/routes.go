@@ -19,6 +19,8 @@ func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	gradeHandler := handlers.NewGradeHandler(db)
 	forumHandler := handlers.NewForumHandler(db)
 	announcementHandler := handlers.NewAnnouncementHandler(db)
+	calendarHandler := handlers.NewCalendarHandler(db)
+	aiHandler := handlers.NewAIHandler(db, cfg)
 
 	api := e.Group("/gateway")
 
@@ -89,4 +91,18 @@ func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	announcements.POST("", announcementHandler.Create, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
 	announcements.PUT("/:id", announcementHandler.Update, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
 	announcements.DELETE("/:id", announcementHandler.Delete, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+
+	// Calendar routes
+	calendar := protected.Group("/calendar")
+	calendar.GET("", calendarHandler.GetAll)
+	calendar.GET("/:id", calendarHandler.GetByID)
+	calendar.POST("", calendarHandler.Create, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	calendar.PUT("/:id", calendarHandler.Update, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+	calendar.DELETE("/:id", calendarHandler.Delete, middleware.RequireRole(models.RoleTeacher, models.RoleAdmin))
+
+	// AI routes
+	ai := protected.Group("/ai")
+	ai.GET("/history", aiHandler.GetHistory)
+	ai.DELETE("/history", aiHandler.ClearHistory)
+	ai.POST("/chat", aiHandler.Chat)
 }

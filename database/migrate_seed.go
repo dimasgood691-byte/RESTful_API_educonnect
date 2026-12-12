@@ -24,6 +24,8 @@ func MigrateAndSeed(db *gorm.DB) error {
 		&models.ForumThread{},
 		&models.ForumReply{},
 		&models.Announcement{},
+		&models.CalendarEvent{},
+		&models.AIMessage{},
 	)
 	if err != nil {
 		return err
