@@ -2,9 +2,15 @@
 package models
 
 import (
+	"errors"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/labstack/echo/v4"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -45,6 +51,140 @@ type User struct {
 	XP         int    `gorm:"default:0" json:"xp"`
 	Level      int    `gorm:"default:1" json:"level"`
 	Status     string `gorm:"size:30;default:'active'" json:"status"`
+}
+
+type CreateUserRequest struct {
+	Name       string `json:"name"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
+	Role       string `json:"role"`
+	Class      string `json:"class"`
+	NISN       string `json:"nisn"`
+	NIP        string `json:"n_ip"`
+	Subject    string `json:"subject"`
+	Department string `json:"department"`
+}
+
+type UserHandler struct {
+	DB *gorm.DB
+}
+
+func isPgUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(err.Error()), "duplicate key") ||
+		strings.Contains(strings.ToLower(err.Error()), "unique constraint")
+}
+
+func (h *UserHandler) GetAll(c echo.Context) error {
+	var users []User
+	query := h.DB.Order("created_at DESC")
+
+	if role := strings.TrimSpace(c.QueryParam("role")); role != "" && role != "all" {
+		query = query.Where("role = ?", role)
+	}
+
+	if err := query.Find(&users).Error; err != nil {
+		return c.JSON(http.StatusInternalServerError, echo.Map{
+			"error": "Gagal mengambil data pengguna dari database",
+		})
+	}
+
+	return c.JSON(http.StatusOK, echo.Map{
+		"data": users,
+	})
+}
+
+func (h *UserHandler) Create(c echo.Context) error {
+	var req CreateUserRequest
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, echo.Map{
+			"error": "Format body request tidak valid",
+		})
+	}
+
+	name := strings.TrimSpace(req.Name)
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if name == "" || email == "" {
+		return c.JSON(http.StatusBadRequest, echo.Map{
+			"error": "Nama dan email wajib diisi",
+		})
+	}
+
+	role := strings.TrimSpace(strings.ToLower(req.Role))
+	if role == "" {
+		role = "student"
+	}
+
+	rawPass := strings.TrimSpace(req.Password)
+	if rawPass == "" {
+		rawPass = "EduConnect123!"
+	}
+
+	hashed, err := bcrypt.GenerateFromPassword([]byte(rawPass), bcrypt.DefaultCost)
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, echo.Map{
+			"error": "Gagal mengenkripsi password",
+		})
+	}
+
+	parsedRole := Role(strings.TrimSpace(strings.ToLower(req.Role)))
+	switch parsedRole {
+	case RoleStudent, RoleTeacher, RoleAdmin:
+	case "":
+		parsedRole = RoleStudent
+	default:
+		return c.JSON(http.StatusBadRequest, echo.Map{
+			"error": "Role harus berupa student, teacher, atau admin",
+		})
+	}
+
+	// Nilai aman untuk kolom opsional per role agar tidak melanggar NOT NULL bila belum nullable
+	nisn := strings.TrimSpace(req.NISN)
+	nip := strings.TrimSpace(req.NIP)
+	department := strings.TrimSpace(req.Department)
+
+	if parsedRole == RoleStudent && nip == "" {
+		nip = "-"
+	}
+	if parsedRole != RoleStudent && nisn == "" {
+		nisn = "-"
+	}
+	if department == "" {
+		department = "-"
+	}
+
+	user := User{
+		Name:       name,
+		Email:      email,
+		Password:   string(hashed),
+		Role:       parsedRole,
+		Class:      strings.TrimSpace(req.Class),
+		NISN:       nisn,
+		NIP:        nip,
+		Subject:    strings.TrimSpace(req.Subject),
+		Department: department,
+		XP:         0,
+		Level:      1,
+		Status:     "Aktif",
+	}
+
+	if err := h.DB.Create(&user).Error; err != nil {
+		if isPgUniqueViolation(err) {
+			return c.JSON(http.StatusConflict, echo.Map{
+				"error": "Email sudah terdaftar",
+			})
+		}
+		return c.JSON(http.StatusInternalServerError, echo.Map{
+			"error": "Gagal menyimpan pengguna ke database",
+		})
+	}
+
+	return c.JSON(http.StatusCreated, echo.Map{
+		"data": user,
+	})
 }
 
 type Material struct {

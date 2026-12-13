@@ -12,6 +12,7 @@ import (
 
 func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	authHandler := handlers.NewAuthHandler(db, cfg)
+	userHandler := &handlers.UserHandler{DB: db}
 	materialHandler := handlers.NewMaterialHandler(db)
 	assignmentHandler := handlers.NewAssignmentHandler(db)
 	quizHandler := handlers.NewQuizHandler(db)
@@ -32,6 +33,11 @@ func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	// Protected routes
 	protected := api.Group("", middleware.JWTAuth(cfg))
 	protected.GET("/users/profile", authHandler.GetProfile)
+
+	// User managament routes (admin)
+	users := protected.Group("/users")
+	users.GET("", userHandler.GetAll, middleware.RequireRole(models.RoleAdmin))
+	users.POST("", userHandler.Create, middleware.RequireRole(models.RoleAdmin))
 
 	// Material routes
 	materials := protected.Group("/materials")
