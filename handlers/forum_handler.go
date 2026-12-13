@@ -186,11 +186,17 @@ func (h *ForumHandler) DeleteThread(c echo.Context) error {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Gagal mencari thread"})
 	}
 
-	if thread.AuthorID != userID && role != models.RoleAdmin {
+	if thread.AuthorID != userID && role != models.RoleAdmin && role != models.RoleTeacher {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": "Anda tidak berhak menghapus thread ini"})
 	}
 
-	if err := h.db.Delete(&thread).Error; err != nil {
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("thread_id = ?", thread.ID).Delete(&models.ForumReply{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&thread).Error
+	})
+	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Gagal menghapus thread"})
 	}
 
