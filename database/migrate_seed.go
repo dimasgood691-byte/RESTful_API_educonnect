@@ -13,6 +13,7 @@ import (
 func MigrateAndSeed(db *gorm.DB) error {
 	err := db.AutoMigrate(
 		&models.User{},
+		&models.LoginEvent{},
 		&models.Material{},
 		&models.Assignment{},
 		&models.AssignmentSubmission{},

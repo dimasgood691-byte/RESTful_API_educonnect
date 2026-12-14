@@ -115,7 +115,8 @@ func (h *AuthHandler) Login(c echo.Context) error {
 		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "Email atau password salah"})
 	}
 
-	if user.Status != "" && user.Status != "active" {
+	status := strings.TrimSpace(user.Status)
+	if status != "" && !strings.EqualFold(status, "active") && !strings.EqualFold(status, "aktif") {
 		return c.JSON(http.StatusForbidden, map[string]string{"error": "Akun tidak aktif"})
 	}
 
@@ -126,6 +127,10 @@ func (h *AuthHandler) Login(c echo.Context) error {
 	token, err := middleware.GenerateToken(h.cfg, &user)
 	if err != nil {
 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Gagal membuat token akses"})
+	}
+
+	if err := h.db.Create(&models.LoginEvent{UserID: user.ID}).Error; err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Gagal mencatat aktivitas login"})
 	}
 
 	return c.JSON(http.StatusOK, map[string]interface{}{

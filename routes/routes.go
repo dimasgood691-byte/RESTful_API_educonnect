@@ -13,6 +13,7 @@ import (
 func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	authHandler := handlers.NewAuthHandler(db, cfg)
 	userHandler := &handlers.UserHandler{DB: db}
+	adminAnalyticsHandler := handlers.NewAdminAnalyticsHandler(db)
 	materialHandler := handlers.NewMaterialHandler(db)
 	assignmentHandler := handlers.NewAssignmentHandler(db)
 	quizHandler := handlers.NewQuizHandler(db)
@@ -39,6 +40,13 @@ func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	users.GET("", userHandler.GetAll, middleware.RequireRole(models.RoleAdmin))
 	users.POST("", userHandler.Create, middleware.RequireRole(models.RoleAdmin))
 
+	// Admin analytics routes
+	protected.GET(
+		"/admin/analytics/login-participation",
+		adminAnalyticsHandler.GetLoginParticipation,
+		middleware.RequireRole(models.RoleAdmin),
+	)
+
 	// Material routes
 	materials := protected.Group("/materials")
 	materials.GET("", materialHandler.GetAll)
@@ -50,6 +58,21 @@ func RegisterRoutes(e *echo.Echo, db *gorm.DB, cfg *config.Config) {
 	// Assignment routes
 	assignments := protected.Group("/assignments")
 	assignments.GET("", assignmentHandler.GetAll)
+	assignments.GET(
+		"/submissions",
+		assignmentHandler.GetSubmissions,
+		middleware.RequireRole(models.RoleAdmin, models.RoleTeacher),
+	)
+	assignments.GET(
+		"/my-submissions",
+		assignmentHandler.GetMySubmissions,
+		middleware.RequireRole(models.RoleStudent),
+	)
+	assignments.PUT(
+		"/submissions/:id/grade",
+		assignmentHandler.GradeSubmission,
+		middleware.RequireRole(models.RoleAdmin, models.RoleTeacher),
+	)
 	assignments.GET("/:id", assignmentHandler.GetByID)
 	assignments.POST("", assignmentHandler.Create, middleware.RequireRole(models.RoleAdmin, models.RoleTeacher))
 	assignments.PUT("/:id", assignmentHandler.Update, middleware.RequireRole(models.RoleAdmin, models.RoleTeacher))

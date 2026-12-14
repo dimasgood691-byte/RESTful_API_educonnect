@@ -53,6 +53,19 @@ type User struct {
 	Status     string `gorm:"size:30;default:'active'" json:"status"`
 }
 
+type LoginEvent struct {
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey" json:"id"`
+	UserID    uuid.UUID `gorm:"type:uuid;not null;index" json:"user_id"`
+	CreatedAt time.Time `gorm:"not null;index" json:"created_at"`
+}
+
+func (event *LoginEvent) BeforeCreate(tx *gorm.DB) error {
+	if event.ID == uuid.Nil {
+		event.ID = uuid.New()
+	}
+	return nil
+}
+
 type CreateUserRequest struct {
 	Name       string `json:"name"`
 	Email      string `json:"email"`
@@ -260,13 +273,14 @@ type Schedule struct {
 
 type Grade struct {
 	BaseUUIDModel
-	StudentID uuid.UUID `gorm:"type:uuid;not null;index" json:"student_id"`
-	Student   *User     `gorm:"foreignKey:StudentID" json:"student,omitempty"`
-	Subject   string    `gorm:"size:100;not null;index" json:"subject"`
-	Category  string    `gorm:"size:50;not null" json:"category"`
-	Score     float64   `gorm:"not null" json:"score"`
-	MaxScore  float64   `gorm:"not null;default:100" json:"max_score"`
-	Date      time.Time `gorm:"not null" json:"date"`
+	StudentID              uuid.UUID  `gorm:"type:uuid;not null;index" json:"student_id"`
+	Student                *User      `gorm:"foreignKey:StudentID" json:"student,omitempty"`
+	AssignmentSubmissionID *uuid.UUID `gorm:"type:uuid;uniqueIndex" json:"assignment_submission_id,omitempty"`
+	Subject                string     `gorm:"size:100;not null;index" json:"subject"`
+	Category               string     `gorm:"size:50;not null" json:"category"`
+	Score                  float64    `gorm:"not null" json:"score"`
+	MaxScore               float64    `gorm:"not null;default:100" json:"max_score"`
+	Date                   time.Time  `gorm:"not null" json:"date"`
 }
 
 type ForumThread struct {

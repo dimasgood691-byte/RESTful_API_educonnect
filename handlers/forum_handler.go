@@ -31,7 +31,13 @@ type ReplyInput struct {
 
 func (h *ForumHandler) GetThreads(c echo.Context) error {
 	var threads []models.ForumThread
-	query := h.db.Preload("Author").Order("created_at DESC")
+	query := h.db.
+		Preload("Author").
+		Preload("Replies", func(db *gorm.DB) *gorm.DB {
+			return db.Order("created_at ASC")
+		}).
+		Preload("Replies.Author").
+		Order("created_at DESC")
 
 	categoryParam := strings.TrimSpace(c.QueryParam("category"))
 	if categoryParam != "" {
@@ -240,6 +246,9 @@ func (h *ForumHandler) CreateReply(c echo.Context) error {
 			Content:  input.Content,
 		}
 		if err := tx.Create(&reply).Error; err != nil {
+			return err
+		}
+		if err := tx.Preload("Author").First(&reply, "id = ?", reply.ID).Error; err != nil {
 			return err
 		}
 

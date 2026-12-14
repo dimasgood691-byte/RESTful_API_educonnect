@@ -11,7 +11,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/labstack/echo/v4"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+var errQuizHasResults = errors.New("kuis memiliki hasil pengerjaan siswa")
 
 type QuizHandler struct {
 	db *gorm.DB
@@ -205,12 +208,35 @@ func (h *QuizHandler) Delete(c echo.Context) error {
 		return c.JSON(http.StatusBadRequest, map[string]string{"error": "ID kuis tidak valid"})
 	}
 
-	res := h.db.Delete(&models.Quiz{}, "id = ?", id)
-	if res.Error != nil {
-		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Gagal menghapus kuis"})
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		var quiz models.Quiz
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&quiz, "id = ?", id).Error; err != nil {
+			return err
+		}
+
+		var resultCount int64
+		if err := tx.Model(&models.QuizResult{}).Where("quiz_id = ?", id).Count(&resultCount).Error; err != nil {
+			return err
+		}
+		if resultCount > 0 {
+			return errQuizHasResults
+		}
+
+		if err := tx.Where("quiz_id = ?", id).Delete(&models.QuizQuestion{}).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&quiz).Error
+	})
+	if errors.Is(err, errQuizHasResults) {
+		return c.JSON(http.StatusConflict, map[string]string{
+			"error": "Kuis tidak dapat dihapus karena sudah memiliki hasil pengerjaan. Riwayat dan nilai siswa tetap disimpan.",
+		})
 	}
-	if res.RowsAffected == 0 {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return c.JSON(http.StatusNotFound, map[string]string{"error": "Kuis tidak ditemukan"})
+	}
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Gagal menghapus kuis"})
 	}
 
 	return c.JSON(http.StatusOK, map[string]string{"message": "Kuis berhasil dihapus"})

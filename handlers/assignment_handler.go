@@ -4,6 +4,7 @@ import (
 	"educonnect-api/models"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,6 +33,10 @@ type SubmitAssignmentRequest struct {
 	FileURL string `json:"file_url"`
 }
 
+type GradeSubmissionRequest struct {
+	Score *float64 `json:"score"`
+}
+
 func (h *AssignmentHandler) GetAll(c echo.Context) error {
 	var assignments []models.Assignment
 	query := h.db.Order("due_date ASC")
@@ -46,6 +51,150 @@ func (h *AssignmentHandler) GetAll(c echo.Context) error {
 
 	return c.JSON(http.StatusOK, map[string]interface{}{
 		"data": assignments,
+	})
+}
+
+func (h *AssignmentHandler) GetSubmissions(c echo.Context) error {
+	limit := 50
+	if rawLimit := c.QueryParam("limit"); rawLimit != "" {
+		parsedLimit, err := strconv.Atoi(rawLimit)
+		if err != nil || parsedLimit < 1 || parsedLimit > 100 {
+			return c.JSON(http.StatusBadRequest, map[string]string{
+				"error": "Parameter limit harus berupa angka antara 1 dan 100",
+			})
+		}
+		limit = parsedLimit
+	}
+
+	var submissions []models.AssignmentSubmission
+	if err := h.db.
+		Preload("Assignment").
+		Preload("Student").
+		Order("submitted_at DESC NULLS LAST").
+		Limit(limit).
+		Find(&submissions).Error; err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{
+			"error": "Gagal mengambil daftar pengumpulan tugas",
+		})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"data": submissions,
+	})
+}
+
+func (h *AssignmentHandler) GetMySubmissions(c echo.Context) error {
+	studentID, ok := c.Get("user_id").(uuid.UUID)
+	if !ok {
+		return c.JSON(http.StatusUnauthorized, map[string]string{"error": "User ID tidak valid"})
+	}
+
+	var submissions []models.AssignmentSubmission
+	if err := h.db.
+		Preload("Assignment").
+		Where("student_id = ?", studentID).
+		Order("submitted_at DESC NULLS LAST").
+		Find(&submissions).Error; err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{
+			"error": "Gagal mengambil pengumpulan tugas siswa",
+		})
+	}
+
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"data": submissions,
+	})
+}
+
+func taskGradeCategory(title string) string {
+	category := strings.TrimSpace(title)
+	if category == "" {
+		category = "Tugas"
+	}
+	runes := []rune(category)
+	if len(runes) > 50 {
+		return string(runes[:50])
+	}
+	return category
+}
+
+func (h *AssignmentHandler) GradeSubmission(c echo.Context) error {
+	submissionID, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "ID pengumpulan tidak valid"})
+	}
+
+	var req GradeSubmissionRequest
+	if err := c.Bind(&req); err != nil {
+		return c.JSON(http.StatusBadRequest, map[string]string{"error": "Format request tidak valid"})
+	}
+	if req.Score == nil || *req.Score < 0 || *req.Score > 100 {
+		return c.JSON(http.StatusBadRequest, map[string]string{
+			"error": "Nilai harus berupa angka antara 0 dan 100",
+		})
+	}
+
+	var submission models.AssignmentSubmission
+	if err := h.db.
+		Preload("Assignment").
+		Preload("Student").
+		First(&submission, "id = ?", submissionID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return c.JSON(http.StatusNotFound, map[string]string{"error": "Pengumpulan tugas tidak ditemukan"})
+		}
+		return c.JSON(http.StatusInternalServerError, map[string]string{
+			"error": "Gagal mengambil pengumpulan tugas",
+		})
+	}
+	if submission.Assignment == nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{
+			"error": "Tugas untuk pengumpulan ini tidak ditemukan",
+		})
+	}
+
+	now := time.Now()
+	category := taskGradeCategory(submission.Assignment.Title)
+	var grade models.Grade
+	err = h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&submission).Update("score", *req.Score).Error; err != nil {
+			return err
+		}
+
+		err := tx.Where("assignment_submission_id = ?", submission.ID).First(&grade).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			grade = models.Grade{
+				StudentID:              submission.StudentID,
+				AssignmentSubmissionID: &submission.ID,
+				Subject:                submission.Assignment.Subject,
+				Category:               category,
+				Score:                  *req.Score,
+				MaxScore:               100,
+				Date:                   now,
+			}
+			return tx.Create(&grade).Error
+		}
+		if err != nil {
+			return err
+		}
+
+		grade.Subject = submission.Assignment.Subject
+		grade.Category = category
+		grade.Score = *req.Score
+		grade.MaxScore = 100
+		grade.Date = now
+		return tx.Save(&grade).Error
+	})
+	if err != nil {
+		return c.JSON(http.StatusInternalServerError, map[string]string{
+			"error": "Gagal menyimpan nilai tugas",
+		})
+	}
+
+	submission.Score = req.Score
+	grade.Student = submission.Student
+	return c.JSON(http.StatusOK, map[string]interface{}{
+		"message": "Nilai tugas berhasil disimpan",
+		"data":    submission,
+		"grade":   grade,
 	})
 }
 

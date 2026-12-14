@@ -176,6 +176,9 @@ Authorization: Bearer <token_jwt>
 | :--- | :--- | :--- | :--- |
 | `GET` | `/gateway/assignments` | Authenticated | Daftar tugas (mendukung query `?subject=`) |
 | `GET` | `/gateway/assignments/:id` | Authenticated | Detail tugas berdasarkan ID |
+| `GET` | `/gateway/assignments/submissions?limit=50` | Teacher, Admin | Pengumpulan terbaru beserta data siswa dan tugas (`limit` 1–100) |
+| `GET` | `/gateway/assignments/my-submissions` | Student | Status dan nilai pengumpulan milik siswa yang login |
+| `PUT` | `/gateway/assignments/submissions/:id/grade` | Teacher, Admin | Menyimpan nilai pengumpulan (0–100) dan memperbarui nilai siswa |
 | `POST` | `/gateway/assignments` | Teacher, Admin | Membuat tugas baru |
 | `PUT` | `/gateway/assignments/:id` | Teacher, Admin | Memperbarui data tugas |
 | `DELETE` | `/gateway/assignments/:id` | Teacher, Admin | Menghapus tugas |
@@ -301,7 +304,7 @@ Authorization: Bearer <token_jwt>
 
 | Method | Endpoint | Akses | Deskripsi |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/gateway/forum/threads` | Authenticated | Daftar thread diskusi (mendukung query `?category=`) |
+| `GET` | `/gateway/forum/threads` | Authenticated | Daftar thread beserta balasan dan penulisnya (mendukung query `?category=`) |
 | `GET` | `/gateway/forum/threads/:id` | Authenticated | Detail thread beserta daftar balasannya |
 | `POST` | `/gateway/forum/threads` | Authenticated | Membuat thread diskusi baru |
 | `PUT` | `/gateway/forum/threads/:id` | Author, Admin | Memperbarui thread diskusi |
